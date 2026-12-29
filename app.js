@@ -149,6 +149,7 @@ function bindSettingsInputs() {
  backend.addEventListener("change", () => {
  settings.backend = backend.value;
  saveSettings();
+ checkBackendHints();
  });
 }
 
@@ -208,6 +209,7 @@ function setStatus(message, isError) {
  const status = $("status");
  if (!message) {
  status.classList.add("hidden");
+ status.textContent = "";
  return;
  }
  status.textContent = message;
@@ -221,12 +223,89 @@ function setBusy(value) {
  $("generate").textContent = value ? "Generiere…": "Generieren";
 }
 
+function isMixedContent() {
+ return location.protocol === "https:" && settings.a1111Url.trim().startsWith("http://");
+}
+
+function checkBackendHints() {
+ if (mode !== "image") return;
+ if (settings.backend !== "a1111") {
+ setStatus("Deepfake benötigt das A1111-Backend. In den Einstellungen umstellen.", true);
+ return;
+ }
+ if (isMixedContent()) {
+ setStatus("Achtung: HTTPS-Seite spricht HTTP-Server an. Safari blockt das meist. Nutze einen HTTPS-Tunnel (siehe Anleitung).", true);
+ return;
+ }
+ setStatus("", false);
+}
+
 function base64ToBlob(base64, mime) {
  const cleaned = base64.includes("base64,") ? base64.split("base64,")[1]: base64;
  const binary = atob(cleaned);
  const bytes = new Uint8Array(binary.length);
  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
  return new Blob([bytes], { type: mime });
+}
+
+function readFileAsDataUrl(file) {
+ return new Promise((resolve, reject) => {
+ const reader = new FileReader();
+ reader.onload = () => resolve(reader.result);
+ reader.onerror = () => reject(new Error("Bild konnte nicht gelesen werden."));
+ reader.readAsDataURL(file);
+ });
+}
+
+function loadImageElement(src) {
+ return new Promise((resolve, reject) => {
+ const image = new Image();
+ image.onload = () => resolve(image);
+ image.onerror = () => reject(new Error("Bildformat wird nicht unterstützt."));
+ image.src = src;
+ });
+}
+
+async function compressImage(file, maxSide = 1024, quality = 0.9) {
+ const dataUrl = await readFileAsDataUrl(file);
+ const image = await loadImageElement(dataUrl);
+ const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+ const width = Math.max(1, Math.round(image.width * scale));
+ const height = Math.max(1, Math.round(image.height * scale));
+ const canvas = document.createElement("canvas");
+ canvas.width = width;
+ canvas.height = height;
+ const context = canvas.getContext("2d");
+ context.drawImage(image, 0, 0, width, height);
+ return canvas.toDataURL("image/jpeg", quality);
+}
+
+async function handleImagePick(event) {
+ const input = event.target;
+ const file = input.files && input.files[0];
+ if (!file) return;
+ try {
+ setStatus("Bild wird vorbereitet…", false);
+ const dataUrl = await compressImage(file);
+ initImageBase64 = dataUrl;
+ $("initPreview").src = dataUrl;
+ $("initPreview").classList.remove("hidden");
+ $("clearImage").classList.remove("hidden");
+ setStatus("Bild übernommen. Jetzt generieren.", false);
+ } catch (error) {
+ initImageBase64 = null;
+ setStatus(error.message || "Bild konnte nicht geladen werden.", true);
+ } finally {
+ input.value = "";
+ }
+}
+
+function clearImage() {
+ initImageBase64 = null;
+ $("initPreview").src = "";
+ $("initPreview").classList.add("hidden");
+ $("clearImage").classList.add("hidden");
+ setStatus("", false);
 }
 
 async function generateA1111(prompt, negative, isImg2Img) {
@@ -261,11 +340,19 @@ async function generateA1111(prompt, negative, isImg2Img) {
  }
 
  const path = isImg2Img ? "/sdapi/v1/img2img": "/sdapi/v1/txt2img";
- const response = await fetch(root + path, {
+
+ let response;
+ try {
+ response = await fetch(root + path, {
  method: "POST",
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify(payload)
  });
+ } catch (error) {
+ throw new Error(
+ "Server nicht erreichbar. Prüfe: gleiches WLAN, --api --listen --cors-allow-origins=* gestartet, Firewall offen, HTTPS-Tunnel aktiv."
+ );
+ }
 
  const text = await response.text();
  if (!response.ok) throw new Error(`A1111-Fehler ${response.status}: ${text.slice(0, 200)}`);
@@ -360,26 +447,29 @@ async function generate() {
  }
 }
 
-function readFileAsDataUrl(file) {
- return new Promise((resolve, reject) => {
- const reader = new FileReader();
- reader.onload = () => resolve(reader.result);
- reader.onerror = () => reject(new Error("Bild konnte nicht gelesen werden."));
- reader.readAsDataURL(file);
- });
-}
-
-async function handleImagePick(event) {
- const file = event.target.files && event.target.files[0];
- if (!file) return;
+async function testConnection() {
+ const root = settings.a1111Url.trim().replace(/\/+$/, "");
+ if (!root) {
+ setStatus("A1111-URL ist leer.", true);
+ return;
+ }
+ setStatus("Teste Verbindung…", false);
  try {
- const dataUrl = await readFileAsDataUrl(file);
- initImageBase64 = dataUrl;
- $("initPreview").src = dataUrl;
- $("initPreview").classList.remove("hidden");
- setStatus("", false);
+ const response = await fetch(`${root}/sdapi/v1/sd-models`);
+ if (!response.ok) throw new Error(`Status ${response.status}`);
+ const models = await response.json();
+ const names = models.map((model) => model.title || model.model_name).filter(Boolean);
+ setStatus(
+ names.length
+ ? `Verbunden. ${names.length} Checkpoints gefunden. Erster: ${names[0]}`
+: "Verbunden, aber keine Checkpoints installiert.",
+ false
+ );
  } catch (error) {
- setStatus(error.message, true);
+ setStatus(
+ "Keine Verbindung. Prüfe URL, WLAN, --api --listen --cors-allow-origins=* und Firewall.",
+ true
+ );
  }
 }
 
@@ -394,7 +484,7 @@ async function saveResult() {
  link.click();
  link.remove();
  setTimeout(() => URL.revokeObjectURL(url), 10000);
- setStatus("Download gestartet. In der Fotos-App unter Downloads zu finden.", false);
+ setStatus("Download gestartet. In der Dateien-App unter Downloads zu finden.", false);
 }
 
 async function shareResult() {
@@ -425,6 +515,7 @@ function switchMode(nextMode) {
  tab.classList.toggle("active", tab.dataset.mode === nextMode);
  });
  $("imageBlock").classList.toggle("hidden", nextMode !== "image");
+ checkBackendHints();
 }
 
 function init() {
@@ -436,9 +527,11 @@ function init() {
 
  $("pickImage").addEventListener("click", () => $("initInput").click());
  $("initInput").addEventListener("change", handleImagePick);
+ $("clearImage").addEventListener("click", clearImage);
  $("generate").addEventListener("click", generate);
  $("saveResult").addEventListener("click", saveResult);
  $("shareResult").addEventListener("click", shareResult);
+ $("testConnection").addEventListener("click", testConnection);
  $("togglePrompt").addEventListener("click", () => {
  const preview = $("promptPreview");
  const hidden = preview.classList.toggle("hidden");
@@ -457,14 +550,6 @@ function init() {
  navigator.serviceWorker.register("sw.js").catch(() => {});
  });
  }
-}
-
-function handleImagePick(event) {
- handleImagePickAsync(event);
-}
-
-async function handleImagePickAsync(event) {
- await handleImagePick(event);
 }
 
 document.addEventListener("DOMContentLoaded", init);
