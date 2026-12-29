@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0e0b14" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="AI NSFW Studio" />
+<title>AI NSFW Studio</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+ <h1 id="screenTitle">AI NSFW Studio</h1>
+</header>
+
+<main>
+ <section id="screenGenerate" class="screen active">
+ <div class="tabs" role="tablist">
+ <button class="tab active" data-mode="text" role="tab">Text zu Bild</button>
+ <button class="tab" data-mode="image" role="tab">Deepfake</button>
+ </div>
+
+ <div id="imageBlock" class="card hidden">
+ <label class="label">Ausgangsbild</label>
+ <img id="initPreview" class="preview hidden" alt="Ausgangsbild" />
+ <input id="initInput" type="file" accept="image/*" class="hidden" />
+ <button id="pickImage" class="btn secondary">Bild auswählen</button>
+ </div>
+
+ <div class="card">
+ <label class="label" for="ethnicity">Ethnie</label>
+ <select id="ethnicity"></select>
+
+ <label class="label" for="age">Alter: <span id="ageValue">25</span></label>
+ <input id="age" type="range" min="18" max="70" value="25" />
+
+ <label class="label" for="hairStyle">Frisur</label>
+ <select id="hairStyle"></select>
+
+ <label class="label" for="hairColor">Haarfarbe</label>
+ <select id="hairColor"></select>
+
+ <label class="label" for="eyeColor">Augenfarbe</label>
+ <select id="eyeColor"></select>
+
+ <label class="label" for="bust">Oberweite</label>
+ <select id="bust"></select>
+
+ <label class="label" for="bodyShape">Körperform</label>
+ <select id="bodyShape"></select>
+
+ <label class="label" for="outfit">Outfit</label>
+ <select id="outfit"></select>
+
+ <label class="label" for="extra">Zusätzliche Details</label>
+ <textarea id="extra" rows="2" placeholder="optional"></textarea>
+
+ <label class="label" for="negative">Negative Prompt</label>
+ <textarea id="negative" rows="2" placeholder="optional"></textarea>
+
+ <button id="togglePrompt" class="link">Prompt anzeigen</button>
+ <pre id="promptPreview" class="prompt hidden"></pre>
+ </div>
+
+ <button id="generate" class="btn primary">Generieren</button>
+ <div id="status" class="status hidden"></div>
+
+ <div id="resultBlock" class="card hidden">
+ <img id="resultImage" class="preview" alt="Ergebnis" />
+ <div class="row">
+ <button id="saveResult" class="btn secondary">Speichern</button>
+ <button id="shareResult" class="btn secondary">Teilen</button>
+ </div>
+ </div>
+ </section>
+
+ <section id="screenSettings" class="screen">
+ <div class="card">
+ <label class="label" for="backend">Backend</label>
+ <select id="backend">
+ <option value="a1111">Lokaler A1111 / Forge</option>
+ <option value="pollinations">Pollinations (Cloud, gratis)</option>
+ <option value="openai">OpenAI-kompatible API</option>
+ </select>
+
+ <label class="label" for="a1111Url">A1111 / Forge URL</label>
+ <input id="a1111Url" type="url" placeholder="http://192.168.1.100:7860" />
+
+ <label class="label" for="a1111Model">Checkpoint (optional)</label>
+ <input id="a1111Model" type="text" />
+
+ <label class="label" for="pollinationsModel">Pollinations-Modell</label>
+ <input id="pollinationsModel" type="text" />
+
+ <label class="label" for="customUrl">API-Basis-URL</label>
+ <input id="customUrl" type="url" />
+
+ <label class="label" for="customKey">API-Key</label>
+ <input id="customKey" type="password" />
+
+ <label class="label" for="customModel">Modellname</label>
+ <input id="customModel" type="text" />
+
+ <div class="switchRow">
+ <span>NSFW-Tags</span>
+ <input id="nsfw" type="checkbox" />
+ </div>
+ <div class="switchRow">
+ <span>Qualitäts-Tags</span>
+ <input id="quality" type="checkbox" />
+ </div>
+
+ <label class="label" for="width">Breite: <span id="widthValue">832</span></label>
+ <input id="width" type="range" min="512" max="1536" step="64" value="832" />
+
+ <label class="label" for="height">Höhe: <span id="heightValue">1216</span></label>
+ <input id="height" type="range" min="512" max="1536" step="64" value="1216" />
+
+ <label class="label" for="steps">Steps: <span id="stepsValue">28</span></label>
+ <input id="steps" type="range" min="8" max="60" value="28" />
+
+ <label class="label" for="cfg">CFG: <span id="cfgValue">5.5</span></label>
+ <input id="cfg" type="range" min="1" max="15" step="0.5" value="5.5" />
+
+ <label class="label" for="denoise">Denoise (Deepfake): <span id="denoiseValue">0.55</span></label>
+ <input id="denoise" type="range" min="0.1" max="0.95" step="0.05" value="0.55" />
+
+ <label class="label" for="sampler">Sampler</label>
+ <input id="sampler" type="text" />
+ </div>
+ </section>
+</main>
+
+<nav class="bottomnav">
+ <button class="navBtn active" data-screen="generate">Erstellen</button>
+ <button class="navBtn" data-screen="settings">Einstellungen</button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
