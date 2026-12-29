@@ -29,7 +29,10 @@
  <label class="label">Ausgangsbild</label>
  <img id="initPreview" class="preview hidden" alt="Ausgangsbild" />
  <input id="initInput" type="file" accept="image/*" class="hidden" />
+ <div class="row">
  <button id="pickImage" class="btn secondary">Bild auswählen</button>
+ <button id="clearImage" class="btn secondary hidden">Entfernen</button>
+ </div>
  </div>
 
  <div class="card">
@@ -89,7 +92,9 @@
  </select>
 
  <label class="label" for="a1111Url">A1111 / Forge URL</label>
- <input id="a1111Url" type="url" placeholder="http://192.168.1.100:7860" />
+ <input id="a1111Url" type="url" placeholder="https://dein-tunnel.trycloudflare.com" />
+
+ <button id="testConnection" class="btn secondary">Verbindung testen</button>
 
  <label class="label" for="a1111Model">Checkpoint (optional)</label>
  <input id="a1111Model" type="text" />
